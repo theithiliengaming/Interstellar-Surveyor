@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain .NET, no Windows APIs: the geometry and the clip format, shared by the recorder, the tests and later the GPU pipeline. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Surveyor.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../external/co-driver/src/Uplink.Contracts/Uplink.Contracts.csproj" />
+  </ItemGroup>
+</Project>

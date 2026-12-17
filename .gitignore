@@ -1,0 +1,30 @@
+# .NET build output
+bin/
+obj/
+out/
+release/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+
+# Surveyor data: recordings and tiles grow fast and stay out of git.
+# Small test clips go in samples/ (or Git LFS).
+recordings/
+surveys/
+*.survey
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Analysis output
+tools/analysis/out/
+
+# Secrets
+*.pfx
+*.env

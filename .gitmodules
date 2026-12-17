@@ -1,0 +1,5 @@
+# Co-Driver (formerly Uplink). The GitHub repo and its code names (Uplink.*) keep the old name.
+[submodule "external/co-driver"]
+	path = external/co-driver
+	url = https://github.com/theithiliengaming/uplink
+	shallow = true
