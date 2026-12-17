@@ -1,0 +1,11 @@
+<Project>
+  <!-- Surveyor's own projects. Co-Driver's projects under external/co-driver keep their own Directory.Build.props. -->
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- CA1416: Windows-only APIs in a Windows-only tool. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+</Project>

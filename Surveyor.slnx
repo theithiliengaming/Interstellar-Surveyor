@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Surveyor.Core/Surveyor.Core.csproj" />
+    <Project Path="src/Surveyor.Recorder/Surveyor.Recorder.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Surveyor.Core.Tests/Surveyor.Core.Tests.csproj" />
+  </Folder>
+</Solution>

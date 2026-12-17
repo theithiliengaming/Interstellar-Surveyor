@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Milestone 0: records short test clips (full game frames + camera pose + ping key presses) so the ping can be
+    measured offline before any GPU work is built. See docs/M0-RECORDING.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Surveyor.Recorder</AssemblyName>
+    <RootNamespace>Surveyor.Recorder</RootNamespace>
+    <Version>0.1.0</Version>
+    <CoDriverCommit Condition="'$(CoDriverCommit)' == ''">dev</CoDriverCommit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="CoDriverCommit" Value="$(CoDriverCommit)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Surveyor.Core/Surveyor.Core.csproj" />
+    <!-- Co-Driver's HUD finder, grid calibration and r_DisplayInfo decoder: the same pose Co-Driver reads. -->
+    <ProjectReference Include="../../external/co-driver/src/Uplink.Capture/Uplink.Capture.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Co-Driver's Windows.Graphics.Capture session, compiled into this program from the submodule (it is internal to
+      Uplink.Capture). Surveyor opens its own session on the game window to read whole frames; Co-Driver's code keeps
+      reading only the HUD box.
+    -->
+    <Compile Include="../../external/co-driver/src/Uplink.Capture/Uplink.Capture/WgcSession.cs" Link="CoDriver/WgcSession.cs" />
+    <Compile Include="../../external/co-driver/src/Uplink.Capture/Uplink.Capture/WgcNative.cs" Link="CoDriver/WgcNative.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The OCR's glyph atlases and the container list, as Co-Driver ships them. -->
+    <None Include="../../external/co-driver/assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

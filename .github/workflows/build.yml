@@ -1,0 +1,72 @@
+name: build
+
+on:
+  push:
+    branches: [main, 'feature/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true   # Co-Driver (external/co-driver) is public, so no extra token is needed
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Co-Driver commit
+        id: cd
+        shell: pwsh
+        run: |
+          $c = git -C external/co-driver rev-parse --short HEAD
+          "commit=$c" >> $env:GITHUB_OUTPUT
+          Write-Host "Co-Driver submodule at $c"
+
+      - name: Build
+        run: dotnet build Surveyor.slnx -c Release -p:CoDriverCommit=${{ steps.cd.outputs.commit }} -clp:Summary
+
+      - name: Test
+        run: dotnet test tests/Surveyor.Core.Tests -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Publish the recorder (win-x64, one file)
+        run: dotnet publish src/Surveyor.Recorder -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:CoDriverCommit=${{ steps.cd.outputs.commit }} -o release/Surveyor
+
+      - name: Smoke test - help, and a clear message with no game running
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path release/Surveyor/Surveyor.Recorder.exe
+          & $exe --help
+          if ($LASTEXITCODE -ne 0) { Write-Host "--help exited $LASTEXITCODE"; exit 1 }
+          $out = & $exe --seconds 1 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 2 -or $out -notmatch 'Star Citizen was not found') { Write-Host "expected exit 2 'not found', got $LASTEXITCODE"; exit 1 }
+          if (-not (Test-Path (Join-Path (Split-Path $exe) 'Assets/glyph_atlas.json'))) { Write-Host "OCR assets missing"; exit 1 }
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Surveyor-Recorder-win-x64
+          path: release/Surveyor
+
+  analysis-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/analysis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
