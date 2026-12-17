@@ -9,8 +9,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Surveyor.Recorder</AssemblyName>
     <RootNamespace>Surveyor.Recorder</RootNamespace>
-    <!-- Same as Co-Driver: Windows.Graphics.Capture needs Windows 10 1903 or later. -->
-    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
     <Version>0.1.0</Version>
     <CoDriverCommit Condition="'$(CoDriverCommit)' == ''">dev</CoDriverCommit>
   </PropertyGroup>
