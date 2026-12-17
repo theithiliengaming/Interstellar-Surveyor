@@ -15,7 +15,9 @@ internal static class Program
 {
     private sealed record Options
     {
-        public double Fps { get; init; } = 15;
+        public double Fps { get; init; } = 5;
+        public double BurstFps { get; init; } = 30;
+        public double BurstSeconds { get; init; } = 6;
         public int PoseHz { get; init; } = 30;
         public double Scale { get; init; } = 1.0;
         public int Quality { get; init; } = 92;
@@ -76,13 +78,15 @@ internal static class Program
         using var frames = new ClipCsv(Path.Combine(folder, "frames.csv"), ClipFiles.FramesHeader);
         using var pings = new ClipCsv(Path.Combine(folder, "pings.csv"), ClipFiles.PingsHeader);
         using var notes = new ClipCsv(Path.Combine(folder, "notes.csv"), ClipFiles.NotesHeader);
-        var writer = new JpegWriter(o.Quality, o.Scale);
+        var writer = new JpegWriter(o.Quality, o.Scale, workers: 3, queue: 24); // room for a 30 fps burst
         using var stop = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
         int gameW = 0, gameH = 0;
         long poseMisses = 0;
         PositionSample? lastPose = null;
+        var still = new StillTracker();
+        long burstUntil = 0;   // Stopwatch timestamp; frames are taken at the burst rate until then
         string? frameProblem = null;
         ClipManifest Manifest(bool final) => new()
         {
@@ -93,6 +97,8 @@ internal static class Program
             GameHeight = gameH,
             FrameScale = o.Scale,
             FrameRateHz = o.Fps,
+            BurstRateHz = o.BurstFps,
+            BurstSeconds = o.BurstSeconds,
             PoseRateHz = o.PoseHz,
             JpegQuality = o.Quality,
             PingKey = o.PingKey,
@@ -120,8 +126,11 @@ internal static class Program
                     PositionSample s = prep.Decoder.Decode(bgra, res.Stride, stamp, out FrameStageTimings _);
                     if (s.HasPosition || s.Pitch.HasValue)
                     {
-                        poses.Row(ClipFiles.PoseRow(clock.SecondsAt(stamp), s));
+                        double t = clock.SecondsAt(stamp);
+                        poses.Row(ClipFiles.PoseRow(t, s));
                         lastPose = s;
+                        if ((s.Local ?? s.Global) is { } pos && s.Yaw is { } yaw)
+                            still.Add(t, pos, yaw, s.Pitch ?? 0);
                     }
                     else Interlocked.Increment(ref poseMisses);
                 }
@@ -133,12 +142,13 @@ internal static class Program
         bool manifestWritten = false;
         var frameThread = new Thread(() =>
         {
-            var period = TimeSpan.FromSeconds(1.0 / o.Fps);
             using var grabber = new FrameGrabber(window);
             long index = 0;
             while (!stop.IsCancellationRequested)
             {
                 DateTime began = DateTime.UtcNow;
+                bool burst = System.Diagnostics.Stopwatch.GetTimestamp() < Interlocked.Read(ref burstUntil);
+                var period = TimeSpan.FromSeconds(1.0 / (burst ? o.BurstFps : o.Fps));
                 FrameGrabber.Grab? g = null;
                 try { g = grabber.Next(out frameProblem); }
                 catch (InvalidOperationException ex) { frameProblem = ex.Message; }
@@ -176,7 +186,15 @@ internal static class Program
         DateTime nextStatus = DateTime.UtcNow;
         while (!stop.IsCancellationRequested)
         {
-            if (ping.Pressed()) { pings.Row(clock.Now, o.PingKey); Console.WriteLine($"  PING at {clock.Now:0.000} s"); }
+            if (ping.Pressed())
+            {
+                // Fast frames from now: the per-pixel timing needs the frames while the ping crosses the ground.
+                Interlocked.Exchange(ref burstUntil, System.Diagnostics.Stopwatch.GetTimestamp() +
+                    (long)(o.BurstSeconds * System.Diagnostics.Stopwatch.Frequency));
+                StillTracker.State st = still.Now();
+                pings.Row(clock.Now, o.PingKey, st.Known ? (object)(st.Still ? 1 : 0) : null, st.SpeedMs, st.TurnDegPerS);
+                Console.WriteLine($"  PING at {clock.Now:0.000} s  {st}" + (st.Known && !st.Still ? "  <- hold still for the per-pixel method" : ""));
+            }
             if (mark.Pressed()) { notes.Row(clock.Now, "mark"); Console.WriteLine($"  mark at {clock.Now:0.000} s"); }
             if (stopKey.Pressed()) stop.Cancel();
             if (o.Seconds > 0 && clock.Now >= o.Seconds) stop.Cancel();
@@ -186,7 +204,7 @@ internal static class Program
                 PositionSample? p = lastPose;
                 string where = p?.Local is { } l ? $"local {l.X:0.000} {l.Y:0.000} {l.Z:0.000} km ({p.ContainerName})"
                     : p?.Global is { } gl ? $"global {gl.X:0.0} {gl.Y:0.0} {gl.Z:0.0} km" : "no position";
-                Console.WriteLine($"  {clock.Now,7:0.0} s  frames {writer.Written} (dropped {writer.Dropped})  poses {poses.Rows} (misses {Interlocked.Read(ref poseMisses)})  pings {pings.Rows}  {where}  fov {p?.Fov:0.#}" +
+                Console.WriteLine($"  {clock.Now,7:0.0} s  {still.Now()}  frames {writer.Written} (dropped {writer.Dropped})  poses {poses.Rows} (misses {Interlocked.Read(ref poseMisses)})  pings {pings.Rows}  {where}  fov {p?.Fov:0.#}" +
                                   (frameProblem != null ? $"  [{frameProblem}]" : ""));
             }
             Thread.Sleep(4); // ~250 checks a second, so a quick tap of the ping key is not missed
@@ -234,6 +252,8 @@ internal static class Program
             {
                 "-h" or "--help" or "/?" => null!,
                 "--fps" => o with { Fps = Num() },
+                "--burst-fps" => o with { BurstFps = Num() },
+                "--burst-seconds" => o with { BurstSeconds = Num() },
                 "--pose-hz" => o with { PoseHz = (int)Num() },
                 "--scale" => o with { Scale = Num() },
                 "--quality" => o with { Quality = (int)Num() },
@@ -251,6 +271,8 @@ internal static class Program
             if (o is null) return null;
         }
         if (o.Fps is <= 0 or > 60) throw new ArgumentException("--fps must be between 0 and 60");
+        if (o.BurstFps is <= 0 or > 120) throw new ArgumentException("--burst-fps must be between 0 and 120");
+        if (o.BurstSeconds is < 0 or > 30) throw new ArgumentException("--burst-seconds must be between 0 and 30");
         if (o.PoseHz is < 1 or > 60) throw new ArgumentException("--pose-hz must be between 1 and 60");
         if (o.Scale is <= 0 or > 1) throw new ArgumentException("--scale must be above 0 and at most 1");
         if (o.Quality is < 1 or > 100) throw new ArgumentException("--quality must be 1-100");
@@ -260,11 +282,13 @@ internal static class Program
     private static void Usage() => Console.WriteLine("""
         Surveyor recorder (milestone 0): records a radar-ping test clip.
 
-        Start Star Citizen with r_DisplayInfo 3 showing, then run:
+        Start Star Citizen with r_DisplayInfo 3 showing (first person), then run:
           Surveyor.Recorder.exe [options]
 
         Options:
-          --fps N          frames saved per second (default 15)
+          --fps N          frames saved per second between pings (default 5)
+          --burst-fps N    frames per second after each ping (default 30)
+          --burst-seconds N  how long the burst lasts (default 6)
           --pose-hz N      r_DisplayInfo reads per second (default 30)
           --scale S        save frames at this size, 0-1 (default 1 = full size)
           --quality Q      JPEG quality 1-100 (default 92)
@@ -274,6 +298,9 @@ internal static class Program
           --seconds N      stop after N seconds
           --note TEXT      saved in clip.json (e.g. "flat ice, New Babbage, Mustang")
           --out DIR        where clips go (default .\recordings)
+
+        At each heading: hold still, ping, wait for the ring to pass, then turn. The status line
+        shows STILL or MOVING; pings fired while moving are logged but skipped by the per-pixel method.
 
         Keys: names like Tab, F9, G, Mouse4, Numpad5, or codes like 0x09.
         """);

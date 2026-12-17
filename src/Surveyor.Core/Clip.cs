@@ -17,7 +17,7 @@ namespace Surveyor.Core;
 ///   frames/        000000.jpg, 000001.jpg, ...
 ///   frames.csv     index, t, file, width, height
 ///   poses.csv      t, global xyz, local xyz, container, pitch, yaw, roll, fov, flags
-///   pings.csv      t, key
+///   pings.csv      t, key, still, speed_m_s, turn_deg_s
 ///   notes.csv      t, text (what the person marked while recording)
 /// </code>
 ///
@@ -36,6 +36,8 @@ public sealed record ClipManifest
     public required int GameHeight { get; init; }
     public required double FrameScale { get; init; }
     public required double FrameRateHz { get; init; }
+    public double? BurstRateHz { get; init; }
+    public double? BurstSeconds { get; init; }
     public required double PoseRateHz { get; init; }
     public required int JpegQuality { get; init; }
     public required string PingKey { get; init; }
@@ -133,7 +135,7 @@ public static class ClipFiles
 {
     public const string FramesHeader = "index,t,file,width,height";
     public const string PosesHeader = "t,gx,gy,gz,lx,ly,lz,container,pitch,yaw,roll,fov,flags";
-    public const string PingsHeader = "t,key";
+    public const string PingsHeader = "t,key,still,speed_m_s,turn_deg_s";
     public const string NotesHeader = "t,text";
 
     public static object?[] PoseRow(double t, PositionSample s) =>

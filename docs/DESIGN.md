@@ -19,12 +19,31 @@ the code depends on.
 
 | | | Status |
 |---|---|---|
-| M0 | Recorder + offline ping measurement ([M0-RECORDING.md](M0-RECORDING.md)) | built, not yet run in the game |
-| M1 | One ping rebuilt offline on flat ground (`surveyor.reconstruct`) | tools built and tested on synthetic clips |
+| M0 | Recorder (burst capture, STILL indicator) + offline ping measurement ([M0-RECORDING.md](M0-RECORDING.md)) | built, not yet run in the game |
+| M1 | Growth curve from markers (`surveyor.calibrate`), per-pixel arrival rebuild (`surveyor.reconstruct`) | built; tested on synthetic stations |
 | M2 | Live GPU pipeline (D3D11 compute through Vortice.Windows) | |
 | M3 | Tiles on disk, viewer, accuracy against driven trails | |
 | M4 | Into Co-Driver: Route Map / Nav Map underlay, terrain heights for map-placed points, 3D view | |
 | M5 | Upload to the Core, merge surveys from many racers | |
+
+## Survey routine
+
+Station by station: fly to a point above the ground, hold still, ping at each heading (turning 60-90° between
+pings, never during one), move on with overlap. Stations will come from a planner over a chosen area, exported
+as a Co-Driver route so the Nav Map guides the flying.
+
+## Measuring depth
+
+* **Growth curve R(t)** is fitted from ground markers (a Co-Driver route) rather than assumed: each marker is put
+  on screen with the recorded pose, and the moment the crest crosses it gives one (time, distance) pair. A
+  quadratic covers the delay before the ping leaves and any speeding up or slowing down. It is only trusted over
+  the time range the markers covered.
+* **Per-pixel arrival time:** while the camera holds still, each pixel sees one ground spot; its brightness peak
+  (refined between frames with a parabola) is when the crest passed, and R(t) at that moment is the distance.
+  On a synthetic station (250 m up, hills of about 40 m, 480x270 frames) this rebuilds the ground to 0.4 m
+  median error, and the calibration recovers a 0.1 s launch delay, 350 m/s and 30 m/s^2 from nine markers.
+* Marker timing uses a 3x3 patch mean at the marker: a larger patch max catches the crest on nearby ground and
+  smeared the timing by up to 18 m in tests.
 
 ## Things learned so far
 

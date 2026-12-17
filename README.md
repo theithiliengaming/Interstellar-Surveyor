@@ -16,7 +16,7 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the whole plan.
 | `src/Surveyor.Core` | Camera model (the inverse of Co-Driver's overlay projection), ray-shell maths, clip format |
 | `src/Surveyor.Recorder` | Milestone 0: records game frames, camera pose and ping key presses ([how](docs/M0-RECORDING.md)) |
 | `tests/Surveyor.Core.Tests` | Checks the maths against Co-Driver's own projection code |
-| `tools/analysis` | Python: find the pulse pixels, time the ping, rebuild ground points (`surveyor.timeline`, `surveyor.reconstruct`) |
+| `tools/analysis` | Python: look at a ping (`surveyor.timeline`), fit its growth curve from ground markers (`surveyor.calibrate`), rebuild ground points from per-pixel arrival times (`surveyor.reconstruct`) |
 | `external/co-driver` | Co-Driver (submodule): its window capture, HUD finder and r_DisplayInfo decoder are reused, not copied |
 
 ## Building

@@ -1,4 +1,4 @@
-"""End to end on a made-up clip: a moon of Daymar's size, a car on it, one ping.
+"""Frames method, end to end on a made-up clip: a moon of Daymar's size, a car on it, one ping.
 
 The frames are drawn from the true geometry: the shell meets the moon's surface on a circle, those points are
 projected with the camera model and drawn in a cyan colour. reconstruct.py must put them back on the surface.
@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from surveyor import reconstruct, timeline
+from surveyor.calibration import Calibration
 from surveyor.geometry import project
 
 R = 295.0           # km, about Daymar
@@ -64,7 +65,7 @@ def make_clip(folder, pose_jitter=0.0):
 
 def test_reconstruct_puts_points_on_the_surface(tmp_path):
     mask = make_clip(tmp_path)
-    summary = reconstruct.run(tmp_path, SPEED, mask_file=mask, max_range_km=1.2)
+    summary = reconstruct.run(tmp_path, Calibration.constant_speed(SPEED), mask, method="frames", max_range_km=1.2)
     s = summary[0]
     assert s["points"] > 1000
     assert abs(s["radius_km_median"] - R) * 1000 < 0.5         # within half a metre of the surface
@@ -77,8 +78,8 @@ def test_wrong_speed_shows_as_a_height_error(tmp_path):
     # stays smooth but sits at the wrong height: 20% too fast puts it 20% of the camera's height too low.
     # The check is the camera's own height above the points (known when parked: about the vehicle's eye height).
     mask = make_clip(tmp_path)
-    good = reconstruct.run(tmp_path, SPEED, mask_file=mask, max_range_km=1.2)[0]
-    bad = reconstruct.run(tmp_path, SPEED * 1.2, mask_file=mask, max_range_km=1.2)[0]
+    good = reconstruct.run(tmp_path, Calibration.constant_speed(SPEED), mask, method="frames", max_range_km=1.2)[0]
+    bad = reconstruct.run(tmp_path, Calibration.constant_speed(SPEED * 1.2), mask, method="frames", max_range_km=1.2)[0]
     assert abs(good["camera_above_points_m"] - H * 1000) < 0.5
     assert abs(bad["camera_above_points_m"] - 1.2 * H * 1000) < 1.0
 
